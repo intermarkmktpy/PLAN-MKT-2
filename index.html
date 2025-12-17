@@ -1,0 +1,1252 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Calendario Colaborativo - Intermark</title>
+    <!-- Incluye Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6;
+        }
+        .content-item {
+            transition: transform 0.2s, box-shadow 0.2s;
+            position: relative;
+            border: 2px solid transparent; 
+            /* ALTURA FIJA PARA VISTA CUADRADA */
+            height: 550px; /* Acomodado para el nuevo input de URL */
+            overflow: hidden; 
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+        .content-item:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+        }
+        
+        /* Colores de ESTADO (Fondo principal del cuadro) */
+        .bg-aprobado { background-color: #008000; border-color: #008000; } /* Verde Aprobado */
+        /* ROJO DESAPROBADO: #F80000 (Solicitado) */
+        .bg-desaprobado { background-color: #F80000; border-color: #F80000; } 
+        .bg-pendiente { background-color: #fffbeb; border-color: #f59e0b; } /* Amarillo Pendiente */
+        
+        /* Colores Específicos (solo para diferenciar la línea de producto ligeramente) */
+        .isotelha { border-left: 6px solid #fbbf24; } 
+        .panel-pir { border-left: 6px solid #ef4444; } 
+        .panel-eps { border-left: 6px solid #008000; } 
+        .angel-mir { border-left: 6px solid #3b82f6; } 
+        .benchmark { border-left: 6px solid #8b5cf6; } 
+        .feriado { background-color: #38bdf8; border-color: #0ea5e9; color: white !important; } 
+        .extra-content { border-left: 6px solid #ec4899; } 
+        
+        /* AJUSTE DE CONTRASTE para estado APROBADO (Verde) */
+        .bg-aprobado .date-cell, 
+        .bg-aprobado strong, 
+        .bg-aprobado p,
+        .bg-aprobado label,
+        .bg-aprobado textarea,
+        .bg-aprobado .text-gray-700,
+        .bg-aprobado .text-gray-800,
+        .bg-aprobado .text-gray-900,
+        .bg-aprobado .text-gray-600 {
+            color: #ffffff !important; 
+        }
+        .bg-aprobado .border-t { border-color: #ffffff99 !important; }
+        .bg-aprobado input[type="date"] { color: #000; }
+        .bg-aprobado .file-list-box { background-color: #ffffff11; border-color: #ffffff22; }
+        .bg-aprobado .file-list-box * { color: #fff !important; }
+        .bg-aprobado .bg-gray-700 { background-color: #ffffff22 !important; }
+
+        /* AJUSTE DE CONTRASTE para estado DESAPROBADO (Rojo F80000) */
+        .bg-desaprobado .date-cell, 
+        .bg-desaprobado strong, 
+        .bg-desaprobado p,
+        .bg-desaprobado label,
+        .bg-desaprobado textarea,
+        .bg-desaprobado .text-gray-700,
+        .bg-desaprobado .text-gray-800,
+        .bg-desaprobado .text-gray-900,
+        .bg-desaprobado .text-gray-600 {
+            color: #ffffff !important; /* Texto principal en blanco para contraste */
+        }
+        .bg-desaprobado .border-t { border-color: #ffffff99 !important; }
+        .bg-desaprobado input[type="date"] { color: #000; }
+        .bg-desaprobado .file-list-box { background-color: #ffffff11; border-color: #ffffff22; }
+        .bg-desaprobado .file-list-box * { color: #fff !important; }
+        .bg-desaprobado .bg-gray-700 { background-color: #ffffff22 !important; } /* Botón de descarga más claro */
+
+        /* Indicadores de Estado (Ahora posicionados de manera fluida) */
+        .status-badge, .pauta-badge {
+            display: inline-block; 
+            margin-left: 8px;
+            padding: 0.25rem 0.5rem;
+            font-size: 0.65rem;
+            font-weight: 700;
+            border-radius: 9999px;
+            text-transform: uppercase;
+            z-index: 10;
+            position: static; /* Cambiado de absolute */
+        }
+        .pauta-badge { margin-top: 0; } /* Ajuste de margen */
+
+
+        .date-cell {
+            font-size: 0.875rem; 
+            font-weight: 600;
+            color: #4b5563;
+            margin-bottom: 4px;
+        }
+        
+        /* Asegurar que el texto del feriado sea blanco */
+        .feriado .date-cell, .feriado strong, .feriado p {
+            color: white !important;
+        }
+        .feriado .border-t {
+             border-color: #0ea5e9 !important; 
+        }
+        .feriado label {
+            color: #e0f2f1 !important;
+        }
+
+
+        /* Estilos de botones y modales... (sin cambios) */
+        .modal { display: none; position: fixed; z-index: 100; left: 0; top: 0; width: 100%; height: 100%; overflow: auto; background-color: rgba(0,0,0,0.7); }
+        .modal-content { margin: 5% auto; padding: 20px; border-radius: 8px; width: 90%; max-width: 600px; }
+        .close { color: #aaa; float: right; font-size: 28px; font-weight: bold; }
+        .edit-btn { background-color: #3b82f6; color: white; padding: 0.5rem 1rem; font-weight: 600; border-radius: 0.375rem; transition: background-color 0.15s; cursor: pointer; }
+        .pauta-btn { padding: 0.5rem 1rem; font-weight: 600; border-radius: 0.375rem; transition: opacity 0.15s; text-transform: uppercase; }
+        .pauta-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+        /* Estilos específicos para el visor de medios */
+        #mediaViewerModal .modal-content { max-width: 900px; width: 90%; text-align: center; }
+        .media-viewer-container { position: relative; display: flex; align-items: center; justify-content: center; height: 500px; }
+        .media-viewer-container img, 
+        .media-viewer-container video,
+        .media-viewer-container iframe { 
+            max-height: 100%; 
+            max-width: 100%; 
+            object-fit: contain; 
+        }
+        .nav-button { position: absolute; top: 50%; transform: translateY(-50%); background: rgba(0, 0, 0, 0.5); color: white; padding: 10px; cursor: pointer; z-index: 20; border-radius: 50%; }
+        #prevMedia { left: 10px; }
+        #nextMedia { right: 10px; }
+        
+        /* Estilos para la miniatura dentro del cuadro */
+        .media-thumbnail {
+            width: 100%;
+            height: 100px; /* Reducida a 100px para ahorrar espacio vertical */
+            margin-top: 10px;
+            overflow: hidden;
+            border-radius: 4px;
+            background-color: #e5e7eb; 
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+        .media-thumbnail img, .media-thumbnail video {
+            width: auto;
+            height: 100%;
+            object-fit: cover; 
+        }
+        .media-placeholder {
+            color: #6b7280;
+            font-size: 0.8rem;
+        }
+        
+        /* Contenedor de contenido principal */
+        .content-main-container {
+            display: flex;
+            flex-direction: column;
+        }
+        
+        /* Reducir el tamaño de las áreas de texto para caber en 450px */
+        .content-item textarea {
+            min-height: 40px; /* Copy de la publicación */
+            max-height: 50px;
+        }
+        
+        /* Indicador de carga */
+        .loading-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(255, 255, 255, 0.8);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            color: #008000;
+            z-index: 10;
+        }
+        /* Estilos para la lista de enlaces cargados */
+        .link-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 4px 8px;
+            border-bottom: 1px solid rgba(0,0,0,0.1);
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+
+    <div class="max-w-7xl mx-auto">
+        <h1 class="text-3xl font-bold text-gray-800 mb-4 border-b pb-2">Plan de Marketing: Calendario Colaborativo (Firebase)</h1>
+        <p class="text-gray-600 mb-6">Intermark S.A. | Diciembre 2025 - Abril 2026</p>
+
+        <!-- Controles de Búsqueda -->
+        <div class="mb-6">
+            <label for="searchInput" class="block text-sm font-semibold text-gray-700 mb-1">
+                Buscar Publicación (Producto, Tema, ID):
+            </label>
+            <div class="flex space-x-2">
+                <input type="text" id="searchInput" oninput="filterContent()" placeholder="Ej: Isotelha, PIR, Angel Mir, o ID" class="flex-grow p-2 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500" />
+                <button onclick="filterContent()" class="bg-blue-500 text-white px-4 py-2 rounded-md font-semibold hover:bg-blue-600 transition">
+                    Buscar
+                </button>
+            </div>
+        </div>
+        <!-- Fin Controles de Búsqueda -->
+
+        <div id="calendar-grid">
+            <div id="sequential-grid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-2 lg:grid-cols-2 gap-6">
+                <!-- Contenido generado por JS -->
+            </div>
+        </div>
+        <p id="loadingMessage" class="text-center text-lg font-medium mt-8">Cargando datos. Por favor, espere...</p>
+    </div>
+
+    <!-- Botón Flotante para Añadir Publicación -->
+    <button onclick="openAddModal()" 
+            class="fixed bottom-6 right-6 bg-green-500 text-white p-4 rounded-full shadow-lg hover:bg-green-600 transition duration-300 font-bold text-sm z-50">
+        + Añadir Publicación
+    </button>
+
+
+    <!-- Modals (Descarga, Añadir, PIN, Edición, Comentarios, Visor) -->
+    
+    <!-- Modal de Descarga de Medios -->
+    <div id="downloadModal" class="modal">
+        <div class="modal-content bg-white">
+            <span class="close" onclick="closeModal('downloadModal')">&times;</span>
+            <h2 class="text-xl font-bold mb-4">Archivos para Producción</h2>
+            <div id="modalFileList" class="space-y-3">
+                <!-- La lista de archivos y enlaces se insertará aquí -->
+            </div>
+            <p class="text-sm text-gray-500 mt-4">*Nota: La descarga es simulada. Para descargar archivos reales, estos deben estar alojados en un servidor (como Google Drive o Dropbox) y el link debe ser un enlace directo a ese archivo.</p>
+        </div>
+    </div>
+
+    <!-- Modal para Añadir Contenido -->
+    <div id="addModal" class="modal">
+        <div class="modal-content bg-white">
+            <span class="close" onclick="closeModal('addModal')">&times;</span>
+            <h2 class="text-xl font-bold mb-4 border-b pb-2 text-gray-800">Añadir Nueva Publicación</h2>
+            
+            <form id="addContentForm" onsubmit="addCustomContent(event)">
+                <div class="space-y-4">
+                    <div>
+                        <label for="new_fecha" class="block text-sm font-semibold text-gray-700">Fecha de Publicación (Ej: Lun, 10 Nov)</label>
+                        <input type="text" id="new_fecha" required placeholder="Ej: Lun, 10 Nov" class="w-full p-2 border rounded" />
+                    </div>
+                    <div>
+                        <label for="new_producto" class="block text-sm font-semibold text-gray-700">Producto / Título Principal</label>
+                        <input type="text" id="new_producto" required placeholder="Ej: Panel Sándwich PIR" class="w-full p-2 border rounded" />
+                    </div>
+                    <div>
+                        <label for="new_tema" class="block text-sm font-semibold text-gray-700">Tema / Descripción Corta</label>
+                        <input type="text" id="new_tema" required placeholder="Ej: Promoción de fin de mes o Nueva tecnología" class="w-full p-2 border rounded" />
+                    </div>
+                    <div>
+                        <label for="new_linea" class="block text-sm font-semibold text-gray-700">Línea de Producto (Color)</label>
+                        <select id="new_linea" class="w-full p-2 border rounded">
+                            <option value="isotelha">Isotelha</option>
+                            <option value="panel-pir">Panel PIR (Frigorífico)</option>
+                            <option value="panel-eps">Panel EPS</option>
+                            <option value="angel-mir">Angel Mir (Logística)</option>
+                            <option value="benchmark">Benchmark (Arquitectura)</option>
+                            <option value="extra-content" selected>Contenido Extra / Promoción</option>
+                        </select>
+                    </div>
+                </div>
+                <button type="submit" class="mt-6 w-full bg-green-500 text-white py-2 rounded font-semibold hover:bg-green-600 transition">
+                    Guardar y Añadir al Calendario
+                </button>
+            </form>
+        </div>
+    </div>
+    
+    <!-- Modal para PIN de Edición -->
+    <div id="pinModal" class="modal">
+        <div class="modal-content bg-white max-w-sm">
+            <span class="close" onclick="closeModal('pinModal')">&times;</span>
+            <h2 class="text-xl font-bold mb-4 border-b pb-2 text-gray-800">Acceso Requerido</h2>
+            <p class="text-sm text-gray-600 mb-4">Ingrese el PIN de 4 dígitos para editar la publicación.</p>
+            <input type="number" id="pinInput" placeholder="PIN (Ej: 1234)" max="9999" min="0" class="w-full p-3 border border-gray-400 rounded-md text-lg text-center" />
+            <button onclick="checkPinAndOpenEdit()" class="mt-4 w-full bg-blue-500 text-white py-2 rounded font-semibold hover:bg-blue-600 transition">
+                Verificar y Editar
+            </button>
+            <p id="pinError" class="text-red-500 text-sm mt-3 hidden">PIN incorrecto. Intente de nuevo.</p>
+        </div>
+    </div>
+
+    <!-- Modal de Edición de Contenido -->
+    <div id="editModal" class="modal">
+        <div class="modal-content bg-white">
+            <span class="close" onclick="closeModal('editModal')">&times;</span>
+            <h2 class="text-xl font-bold mb-4 border-b pb-2 text-gray-800">Editar Publicación</h2>
+            
+            <form id="editContentForm" onsubmit="saveEditedContent(event)">
+                <input type="hidden" id="edit_id" />
+                <div class="space-y-4">
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label for="edit_fecha" class="block text-sm font-semibold text-gray-700">Fecha Pública. (Día, DD Mes)</label>
+                            <input type="text" id="edit_fecha" required class="w-full p-2 border rounded" />
+                        </div>
+                        <div>
+                            <label for="edit_linea" class="block text-sm font-semibold text-gray-700">Línea (Color)</label>
+                            <select id="edit_linea" class="w-full p-2 border rounded">
+                                <option value="isotelha">Isotelha</option>
+                                <option value="panel-pir">Panel PIR</option>
+                                <option value="panel-eps">Panel EPS</option>
+                                <option value="angel-mir">Angel Mir</option>
+                                <option value="benchmark">Benchmark</option>
+                                <option value="extra-content">Contenido Extra</option>
+                                <option value="feriado">Feriado/Saludo</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div>
+                        <label for="edit_producto" class="block text-sm font-semibold text-gray-700">Producto / Título Principal</label>
+                        <input type="text" id="edit_producto" required class="w-full p-2 border rounded" />
+                    </div>
+                    <div>
+                        <label for="edit_tema" class="block text-sm font-semibold text-gray-700">Tema / Descripción Corta</label>
+                        <input type="text" id="edit_tema" required class="w-full p-2 border rounded" />
+                    </div>
+                </div>
+                <button type="submit" class="mt-6 w-full bg-blue-500 text-white py-2 rounded font-semibold hover:bg-blue-600 transition">
+                    Guardar Cambios
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal de Comentarios -->
+    <div id="commentsModal" class="modal">
+        <div class="modal-content bg-white">
+            <span class="close" onclick="closeModal('commentsModal')">&times;</span>
+            <h2 class="text-xl font-bold mb-4 border-b pb-2 text-gray-800" id="commentsModalTitle">Comentarios para Publicación #</h2>
+            
+            <div id="commentsList" class="max-h-64 overflow-y-auto space-y-3 mb-4 p-2 border rounded bg-gray-50">
+                <!-- Lista de comentarios se inserta aquí -->
+            </div>
+
+            <form id="addCommentForm" onsubmit="addComment(event)">
+                <input type="hidden" id="currentCommentId" />
+                <label for="commentText" class="block text-sm font-semibold text-gray-700 mb-1">Añadir Nuevo Comentario:</label>
+                <textarea id="commentText" rows="3" required placeholder="Escriba aquí su comentario..." class="w-full p-2 border rounded resize-none"></textarea>
+                <button type="submit" class="mt-2 w-full bg-indigo-500 text-white py-2 rounded font-semibold hover:bg-indigo-600 transition">
+                    Enviar Comentario
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal Visor de Medios -->
+    <div id="mediaViewerModal" class="modal">
+        <div class="modal-content bg-white p-6">
+            <span class="close" onclick="closeModal('mediaViewerModal')">&times;</span>
+            <h2 class="text-xl font-bold mb-4 border-b pb-2 text-gray-800" id="mediaViewerTitle">Visor de Archivos</h2>
+
+            <div class="media-viewer-container bg-gray-200 rounded-lg mb-4">
+                <div id="mediaContent" class="w-full h-full flex items-center justify-center">
+                    <!-- Contenido multimedia se inserta aquí -->
+                </div>
+                
+                <button id="prevMedia" onclick="navigateMedia(-1)" class="nav-button hidden">
+                    &lt;
+                </button>
+                <button id="nextMedia" onclick="navigateMedia(1)" class="nav-button hidden">
+                    &gt;
+                </button>
+            </div>
+            
+            <p id="mediaFileName" class="text-sm font-medium text-gray-700"></p>
+            <a id="mediaDownloadLink" target="_blank" class="text-sm font-medium text-blue-600 hover:text-blue-800 underline block mt-2">
+                Descargar/Ver en Navegador
+            </a>
+        </div>
+    </div>
+
+    <!-- Modal para Agregar Enlace -->
+    <div id="addLinkModal" class="modal">
+        <div class="modal-content bg-white">
+            <span class="close" onclick="closeModal('addLinkModal')">&times;</span>
+            <h2 class="text-xl font-bold mb-4 border-b pb-2 text-gray-800">Agregar Enlace Público de Archivo</h2>
+            
+            <form id="addLinkForm" onsubmit="addMediaUrl(event)">
+                <input type="hidden" id="link_itemId" />
+                <div class="space-y-4">
+                    <div>
+                        <label for="link_name" class="block text-sm font-semibold text-gray-700">Nombre del Archivo (Ej: Video V1)</label>
+                        <input type="text" id="link_name" required placeholder="Ej: Video Fast Door V1" class="w-full p-2 border rounded" />
+                    </div>
+                    <div>
+                        <label for="link_url" class="block text-sm font-semibold text-gray-700">URL de Google Drive o Servicio de Hosting</label>
+                        <input type="url" id="link_url" required placeholder="Asegúrese de que el enlace tenga permisos de lectura" class="w-full p-2 border rounded" />
+                    </div>
+                </div>
+                <button type="submit" class="mt-6 w-full bg-green-500 text-white py-2 rounded font-semibold hover:bg-green-600 transition">
+                    Añadir Enlace
+                </button>
+            </form>
+        </div>
+    </div>
+
+
+    <script type="module">
+        // Importaciones de Firebase
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged, setPersistence, browserLocalPersistence } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, onSnapshot, collection, query, getDocs, updateDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // --- Configuración de Firebase ---
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
+        const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+        
+        let app, db, auth;
+        let userId = 'anonymous'; // Default user ID
+        const PIN_STORAGE_KEY = 'intermark_pin';
+        
+        // Rutas de Firestore
+        const PUBLIC_CONTENT_COLLECTION = `artifacts/${appId}/public/data/marketing_content`;
+        const STATUS_COLLECTION = `artifacts/${appId}/public/data/content_status`;
+        const COMMENTS_COLLECTION = `artifacts/${appId}/public/data/content_comments`;
+
+        // Variables de estado local (persistencia para files/pin)
+        const LOCAL_STATUS_KEY = 'intermark_local_status';
+        const CORRECT_PIN = '1234'; 
+
+        // Inicialización Global de Estados y Datos
+        let localStatuses = JSON.parse(localStorage.getItem(LOCAL_STATUS_KEY)) || {};
+        let allComments = {}; // Inicializado y llenado por Firestore Listener
+        let initialContentData = []; // Datos base del plan, se llenan desde el array local (usado para IDs base)
+
+        // Variables globales del Visor y Edición
+        var currentMediaList = []; // Array de {name: string, url: string}
+        var currentMediaIndex = 0;
+        var currentItemToEdit = null; 
+        
+        // --- Funciones Auxiliares Globales ---
+
+        function getLocalBaseContent() {
+            // Este array contiene solo los datos estáticos del plan, no los estados dinámicos
+            return [
+                { id: 1, producto: "Isotelha Colonial", tema: "Aislamiento y la estética de teja en el verano.", dia: "Lun", fecha: "15 Dic", linea: "isotelha", approvalDate: "2025-12-08" },
+                { id: 2, producto: "Panel Frigorífico PIR", tema: "La seguridad extra del núcleo PIR (resistencia al fuego).", dia: "Jue", fecha: "18 Dic", linea: "panel-pir", approvalDate: "2025-12-11" },
+                { id: 3, producto: "Angel Mir Puerta FAST", tema: "Puertas Rápidas (velocidad y mínimo intercambio térmico).", dia: "Lun", fecha: "22 Dic", linea: "angel-mir", approvalDate: "2025-12-15" },
+                { id: 4, producto: "¡FELIZ NAVIDAD!", tema: "Mensaje de agradecimiento y buenos deseos por la Navidad.", dia: "Jue", fecha: "25 Dic", linea: "feriado", approvalDate: "2025-12-18" }, 
+                { id: 5, producto: "Panel Sándwich EPS", tema: "La ligereza y el ahorro de costos en el montaje.", dia: "Lun", fecha: "29 Dic", linea: "panel-eps", approvalDate: "2025-12-22" },
+                { id: 6, producto: "¡FELIZ AÑO NUEVO!", tema: "Mensaje de prosperidad y visión para el 2026.", dia: "Jue", fecha: "1 Ene", linea: "feriado", approvalDate: "2025-12-25" }, 
+                { id: 7, producto: "Panel Frigorífico PIR", tema: "Solución para túneles de congelamiento (-35°C).", dia: "Lun", fecha: "5 Ene", linea: "panel-pir", approvalDate: "2026-01-08" },
+                { id: 8, producto: "Angel Mir Abrigo AB", tema: "Abrigos de Muelle (AB) y el sello térmico perfecto.", dia: "Jue", fecha: "8 Ene", linea: "angel-mir", approvalDate: "2026-01-01" },
+                { id: 9, producto: "Benchmark Infinity Wall", tema: "Fachadas ventiladas (minimizar carga solar y diseño).", dia: "Lun", fecha: "12 Ene", linea: "benchmark", approvalDate: "2026-01-05" },
+                { id: 10, producto: "Panel Sándwich EPS", tema: "Paneles para techos ligeros y estructuras modulares.", dia: "Jue", fecha: "15 Ene", linea: "panel-eps", approvalDate: "2026-01-08" },
+                { id: 11, producto: "Angel Mir Puerta Seccional Guillotina", tema: "Aislamiento y durabilidad para muelles.", dia: "Lun", fecha: "19 Ene", linea: "angel-mir", approvalDate: "2026-01-12" },
+                { id: 12, producto: "Isotelha Colonial", tema: "Casos de éxito de instalación rápida en naves industriales/colegios.", dia: "Jue", fecha: "22 Ene", linea: "isotelha", approvalDate: "2026-01-15" },
+                { id: 13, producto: "Panel Frigorífico PIR", tema: "El beneficio del humo no tóxico en caso de incendio.", dia: "Lun", fecha: "26 Ene", linea: "panel-pir", approvalDate: "2026-01-19" },
+                { id: 14, producto: "Benchmark Lynear", tema: "Aplicaciones en divisiones interiores para centros de datos (limpieza y control).", dia: "Jue", fecha: "29 Ene", linea: "benchmark", approvalDate: "2026-01-22" },
+                
+                // FASE 2: FEBRERO - MARZO
+                { id: 15, producto: "Angel Mir Rampa Hidráulica NR", tema: "Velocidad y seguridad en el muelle.", dia: "Lun", fecha: "2 Feb", linea: "angel-mir", approvalDate: "2026-01-26" },
+                { id: 16, producto: "Panel Sándwich EPS", tema: "Resistencia a la humedad y ambientes agresivos.", dia: "Jue", fecha: "5 Feb", linea: "panel-eps", approvalDate: "2026-01-29" },
+                { id: 17, producto: "Benchmark Creative Wall", tema: "Variedad de colores y acabados en paneles arquitectónicos.", dia: "Lun", fecha: "9 Feb", linea: "benchmark", approvalDate: "2026-02-02" },
+                { id: 18, producto: "Isotelha Colonial", tema: "Transformación de techos en instituciones educativas (antes/después).", dia: "Jue", fecha: "12 Feb", linea: "isotelha", approvalDate: "2026-02-05" },
+                { id: 19, producto: "Angel Mir Puerta Bloque de Cierre", tema: "Para grandes vanos y congelación.", dia: "Lun", fecha: "16 Feb", linea: "angel-mir", approvalDate: "2026-02-09" },
+                { id: 20, producto: "Panel Frigorífico PIR", tema: "Muestra de la resistencia mecánica y densidad de la espuma.", dia: "Jue", fecha: "19 Feb", linea: "panel-pir", approvalDate: "2026-02-12" },
+                { id: 21, producto: "Isotelha Trapezoidal", tema: "Cómo instalar el techo aislante sobre estructuras existentes (sin retirar chapa).", dia: "Lun", fecha: "23 Feb", linea: "isotelha", approvalDate: "2026-02-16" },
+                { id: 22, producto: "Benchmark Lynear", tema: "Revestimientos interiores para alta durabilidad (zonas de paso/oficinas).", dia: "Jue", fecha: "26 Feb", linea: "benchmark", approvalDate: "2026-02-19" },
+                { id: 23, producto: "Panel Sándwich EPS", tema: "Aplicación Costo-Efectiva en grandes almacenes y galpones.", dia: "Lun", fecha: "2 Mar", linea: "panel-eps", approvalDate: "2026-02-23" },
+                { id: 24, producto: "Angel Mir Puerta Corredera Industrial", tema: "Solución para vanos de gran tamaño.", dia: "Jue", fecha: "5 Mar", linea: "angel-mir", approvalDate: "2026-02-26" },
+                { id: 25, producto: "Isotelha Colonial", tema: "El retorno de la inversión a 5 años vs. techos tradicionales.", dia: "Lun", fecha: "9 Mar", linea: "isotelha", approvalDate: "2026-03-02" },
+                { id: 26, producto: "Benchmark Evolution", tema: "Presentación del Panel Sándwich Arquitectónico (acabado premium).", dia: "Jue", fecha: "12 Mar", linea: "benchmark", approvalDate: "2026-03-05" },
+                { id: 27, producto: "Panel Frigorífico PIR", tema: "Foco en las certificaciones internacionales de seguridad contra incendios.", dia: "Lun", fecha: "16 Mar", linea: "panel-pir", approvalDate: "2026-03-09" },
+                { id: 28, producto: "Angel Mir Puerta Rápida FAST", tema: "Puerta Auto-Reparable (reduce daños por golpes de montacargas).", dia: "Jue", "fecha": "19 Mar", linea: "angel-mir", approvalDate: "2026-03-12" },
+                { id: 29, producto: "Benchmark Infinity Wall", tema: "Paneles de Fachada con juntas invisibles (estética minimalista).", dia: "Lun", fecha: "23 Mar", linea: "benchmark", approvalDate: "2026-03-16" },
+                { id: 30, producto: "Panel Sándwich EPS", tema: "Demostración de ligereza y manipulación en obra.", dia: "Jue", fecha: "26 Mar", linea: "panel-eps", approvalDate: "2026-03-19" },
+
+                // FASE 3: ABRIL
+                { id: 31, producto: "Isotelha Trapezoidal", tema: "Reflexión: ¿Garantizaste el confort de tu proyecto este verano?", dia: "Lun", fecha: "30 Mar", linea: "isotelha", approvalDate: "2026-03-23" },
+                { id: 32, producto: "Panel Frigorífico PIR", tema: "Última llamada: Cotizá tu proyecto frigorífico antes de que inicie la temporada alta.", dia: "Jue", fecha: "2 Abr", linea: "panel-pir", approvalDate: "2026-03-26" },
+            ];
+        }
+
+        function getFinalContentData() {
+            const storedContent = JSON.parse(localStorage.getItem('intermark_custom_content')) || [];
+            // Fusiona contenido extra con el plan base
+            return [...storedContent, ...getLocalBaseContent()];
+        };
+
+
+        // --- Paso 1: Inicializar Firebase y Autenticar ---
+        async function initializeFirebase() {
+            if (!firebaseConfig) {
+                console.error("Firebase config no está disponible. Operando en modo local (sin colaboración).");
+                // Cargar datos locales de respaldo
+                initialContentData = getLocalBaseContent();
+                renderCalendar(getFinalContentData());
+                document.getElementById('loadingMessage').textContent = "Modo Local (sin persistencia compartida).";
+                return;
+            }
+
+            try {
+                app = initializeApp(firebaseConfig);
+                db = getFirestore(app);
+                auth = getAuth(app);
+                
+                await setPersistence(auth, browserLocalPersistence);
+
+                if (initialAuthToken) {
+                    await signInWithCustomToken(auth, initialAuthToken);
+                } else {
+                    await signInAnonymously(auth);
+                }
+                
+                userId = auth.currentUser?.uid || 'anonymous';
+                console.log("Firebase inicializado y autenticado. User ID:", userId);
+
+                // Cargar datos base y iniciar listeners
+                initialContentData = getLocalBaseContent();
+                setupFirestoreListeners();
+
+            } catch (error) {
+                console.error("Error al inicializar Firebase o autenticar:", error);
+                document.getElementById('loadingMessage').textContent = `ERROR: No se pudo conectar con Firebase. ${error.message}`;
+            }
+        }
+        
+        // --- Paso 2: Configurar Listeners de Firestore (Tiempo Real) ---
+        function setupFirestoreListeners() {
+            // Listener para el estado de Aprobación/Pauta (para todos los usuarios)
+            onSnapshot(collection(db, STATUS_COLLECTION), (snapshot) => {
+                snapshot.docChanges().forEach((change) => {
+                    if (change.type === "added" || change.type === "modified") {
+                        const data = change.doc.data();
+                        localStatuses[data.id] = data;
+                    }
+                });
+                renderCalendar(getFinalContentData());
+            });
+
+            // Listener para Comentarios (para todos los usuarios)
+            onSnapshot(collection(db, COMMENTS_COLLECTION), (snapshot) => {
+                snapshot.docChanges().forEach((change) => {
+                    if (change.type === "added" || change.type === "modified") {
+                        const data = change.doc.data();
+                        // Asegurarse de que allComments esté actualizado con la estructura correcta
+                        allComments[data.id] = data; 
+                    }
+                });
+                renderCalendar(getFinalContentData());
+            });
+
+            // Listener para Contenido Custom (añadido por los usuarios)
+            onSnapshot(collection(db, PUBLIC_CONTENT_COLLECTION), (snapshot) => {
+                 let custom = [];
+                 snapshot.forEach(doc => {
+                     custom.push({ id: doc.data().id, ...doc.data() });
+                 });
+                 // Guardar custom content localmente para fusionar
+                 localStorage.setItem('intermark_custom_content', JSON.stringify(custom.sort((a, b) => b.id - a.id)));
+                 renderCalendar(getFinalContentData());
+                 document.getElementById('loadingMessage').classList.add('hidden');
+            });
+        }
+        
+        // --- Funciones de Persistencia de Firestore ---
+
+        // Función para guardar el estado de aprobación/pauta en Firestore
+        async function updateStatusInFirestore(itemId, data) {
+            if (!db) return;
+            const itemRef = doc(db, STATUS_COLLECTION, String(itemId));
+            try {
+                // Almacenamos campos de estado, fecha, pauta, copy y los archivos (URLs)
+                await setDoc(itemRef, { 
+                    id: itemId, 
+                    status: data.status, 
+                    approvalDate: data.approvalDate, 
+                    pautaStatus: data.pautaStatus,
+                    postText: data.postText || '',
+                    mediaFiles: data.mediaFiles || [] // NUEVO: array de {name, url}
+                }, { merge: true });
+            } catch (e) {
+                console.error("Error al guardar estado en Firestore:", e);
+            }
+        }
+
+        // Función para guardar comentarios en Firestore
+        async function updateCommentsInFirestore(itemId, comments) {
+            if (!db) return;
+            const commentsRef = doc(db, COMMENTS_COLLECTION, String(itemId));
+            try {
+                // Los comentarios deben guardarse como una cadena JSON para evitar problemas de anidamiento
+                await setDoc(commentsRef, { id: itemId, commentsJson: JSON.stringify(comments) }, { merge: true });
+            } catch (e) {
+                console.error("Error al guardar comentarios en Firestore:", e);
+            }
+        }
+
+        // Función para guardar nuevo contenido creado por el usuario en Firestore
+        async function saveNewCustomContentToFirestore(item) {
+             if (!db) return;
+             const itemRef = doc(db, PUBLIC_CONTENT_COLLECTION, String(item.id));
+             try {
+                 await setDoc(itemRef, item);
+             } catch (e) {
+                 console.error("Error al guardar nuevo contenido custom en Firestore:", e);
+             }
+        }
+
+        // --- Funciones de Comentarios ---
+        window.openCommentsModal = function(itemId) {
+            const item = getFinalContentData().find(i => i.id === itemId);
+            if (!item) return;
+
+            document.getElementById('commentsModalTitle').textContent = `Comentarios para #${itemId}: ${item.producto}`;
+            document.getElementById('currentCommentId').value = itemId;
+            document.getElementById('commentText').value = '';
+            renderCommentsList(itemId);
+            openModal('commentsModal');
+        }
+
+        function renderCommentsList(itemId) {
+            const commentsList = document.getElementById('commentsList');
+            // Obtener el array de comentarios desde el objeto allComments (deserializando el JSON)
+            const commentsData = allComments[itemId] || { commentsJson: '[]' };
+            const comments = JSON.parse(commentsData.commentsJson);
+            
+            commentsList.innerHTML = '';
+
+            if (comments.length === 0) {
+                commentsList.innerHTML = '<p class="text-sm text-gray-500 italic p-2">Sé el primero en comentar esta publicación.</p>';
+            } else {
+                comments.forEach((comment, index) => {
+                    const commentDiv = document.createElement('div');
+                    commentDiv.className = 'p-3 border-b border-gray-200';
+                    // Nota: El texto se lee directamente de Firestore, por lo que el color debe ser neutro/oscuro
+                    commentDiv.innerHTML = `
+                        <p class="text-xs font-semibold text-indigo-700">${comment.user} <span class="text-gray-400 font-normal">(${comment.date})</span></p>
+                        <p class="text-sm mt-1 text-gray-800">${comment.text}</p>
+                    `;
+                    commentsList.appendChild(commentDiv);
+                });
+            }
+            commentsList.scrollTop = commentsList.scrollHeight;
+        }
+
+        window.addComment = function(event) {
+            event.preventDefault();
+            const itemId = parseInt(document.getElementById('currentCommentId').value);
+            const commentText = document.getElementById('commentText').value.trim();
+
+            if (!commentText) return;
+
+            const newComment = {
+                user: 'Visitante' + Math.floor(Math.random() * 100), 
+                date: new Date().toLocaleDateString('es-PY', { day: '2-digit', month: 'short', year: 'numeric' }),
+                text: commentText
+            };
+
+            // Obtener el array actual de comentarios del estado local (Firestore structure)
+            const commentsData = allComments[itemId] || { commentsJson: '[]' };
+            const commentsArray = JSON.parse(commentsData.commentsJson);
+            
+            commentsArray.push(newComment);
+
+            // Actualización Firestore (guarda el array actualizado como JSON)
+            updateCommentsInFirestore(itemId, commentsArray);
+            
+            document.getElementById('commentText').value = '';
+        }
+
+        // --- Lógica de Edición y PIN ---
+        window.openPinModal = function(itemId) {
+            currentItemToEdit = itemId;
+            document.getElementById('pinInput').value = '';
+            document.getElementById('pinError').classList.add('hidden');
+            openModal('pinModal');
+        }
+
+        window.checkPinAndOpenEdit = function() {
+            const pin = document.getElementById('pinInput').value;
+            if (pin === CORRECT_PIN) {
+                closeModal('pinModal');
+                openEditModal(currentItemToEdit);
+            } else {
+                document.getElementById('pinError').classList.remove('hidden');
+            }
+        }
+
+        function openEditModal(itemId) {
+            const item = getFinalContentData().find(i => i.id === itemId);
+            if (!item) return;
+
+            document.getElementById('edit_id').value = itemId;
+            document.getElementById('edit_fecha').value = `${item.dia}, ${item.fecha}`;
+            document.getElementById('edit_producto').value = item.producto;
+            document.getElementById('edit_tema').value = item.tema;
+            document.getElementById('edit_linea').value = item.linea;
+
+            openModal('editModal');
+        }
+
+        window.saveEditedContent = function(event) {
+            event.preventDefault();
+            const itemId = parseInt(document.getElementById('edit_id').value);
+            
+            const editedData = {
+                producto: document.getElementById('edit_producto').value,
+                tema: document.getElementById('edit_tema').value,
+                linea: document.getElementById('edit_linea').value,
+                fecha: document.getElementById('edit_fecha').value,
+            };
+
+            const [dia, ...fechaParts] = editedData.fecha.split(',').map(s => s.trim());
+            const fecha = fechaParts.join(' ').trim();
+
+            const updatedItem = {
+                id: itemId,
+                producto: editedData.producto,
+                tema: editedData.tema,
+                dia: dia,
+                fecha: fecha,
+                linea: editedData.linea
+            };
+
+            const baseContent = getLocalBaseContent();
+            const isBaseItem = baseContent.some(item => item.id === itemId);
+            
+            if (isBaseItem) {
+                alert("No se pueden modificar los elementos del plan base (ID 1-32). Edite solo el estado y el copy.");
+            } else {
+                saveNewCustomContentToFirestore(updatedItem);
+            }
+            
+            closeModal('editModal');
+        }
+
+        // --- Funciones de Modal ---
+        function openModal(modalId) {
+            document.getElementById(modalId).style.display = 'block';
+        }
+        
+        window.closeModal = function(modalId) {
+            document.getElementById(modalId).style.display = 'none';
+        }
+
+        window.onclick = function(event) {
+            const downloadModal = document.getElementById('downloadModal');
+            const addModal = document.getElementById('addModal');
+            const pinModal = document.getElementById('pinModal');
+            const editModal = document.getElementById('editModal');
+            const commentsModal = document.getElementById('commentsModal');
+            const mediaViewerModal = document.getElementById('mediaViewerModal');
+            const addLinkModal = document.getElementById('addLinkModal');
+
+            if (event.target == downloadModal) { closeModal('downloadModal'); }
+            if (event.target == addModal) { closeModal('addModal'); }
+            if (event.target == pinModal) { closeModal('pinModal'); }
+            if (event.target == editModal) { closeModal('editModal'); }
+            if (event.target == commentsModal) { closeModal('commentsModal'); }
+            if (event.target == mediaViewerModal) { closeModal('mediaViewerModal'); }
+            if (event.target == addLinkModal) { closeModal('addLinkModal'); }
+        }
+        // --- Fin Funciones de Modal ---
+
+        // --- Funciones de Contenido Extra ---
+        window.openAddModal = function() {
+            document.getElementById('addContentForm').reset();
+            openModal('addModal');
+        }
+
+        window.addCustomContent = function(event) {
+            event.preventDefault();
+            
+            const new_fecha = document.getElementById('new_fecha').value;
+            const new_producto = document.getElementById('new_producto').value;
+            const new_tema = document.getElementById('new_tema').value;
+            const new_linea = document.getElementById('new_linea').value;
+
+            const allContent = getFinalContentData();
+            // Asegurar un ID único, sumando 1 al máximo ID existente
+            const maxId = allContent.length > 0 ? Math.max(...allContent.map(item => item.id)) : 0;
+            const newId = maxId >= 32 ? maxId + 1 : 33; // Asegurar que el ID empiece desde 33 o el máximo + 1
+
+            const [dia, ...fechaParts] = new_fecha.split(',').map(s => s.trim());
+            const fecha = fechaParts.join(' ').trim();
+
+            const newItem = {
+                id: newId,
+                producto: new_producto,
+                tema: new_tema,
+                dia: dia,
+                fecha: fecha,
+                linea: new_linea
+            };
+
+            saveNewCustomContentToFirestore(newItem);
+            
+            closeModal('addModal');
+        }
+        // --- Fin Funciones de Contenido Extra ---
+
+
+        // --- Lógica del Visor de Medios ---
+        window.openMediaViewer = function(itemId) {
+            const status = localStatuses[itemId] || {};
+            currentMediaList = status.mediaFiles || []; 
+            currentMediaIndex = 0;
+
+            if (currentMediaList.length === 0) {
+                alert("No hay enlaces de archivos multimedia cargados para esta publicación.");
+                return;
+            }
+
+            document.getElementById('mediaViewerTitle').textContent = `Visor de Archivos para #${itemId}`;
+            showCurrentMedia();
+            openModal('mediaViewerModal');
+        }
+
+        window.navigateMedia = function(direction) {
+            currentMediaIndex += direction;
+            if (currentMediaIndex < 0) {
+                currentMediaIndex = currentMediaList.length - 1;
+            } else if (currentMediaIndex >= currentMediaList.length) {
+                currentMediaIndex = 0;
+            }
+            showCurrentMedia();
+        }
+
+        function showCurrentMedia() {
+            const container = document.getElementById('mediaContent');
+            const fileNameDisplay = document.getElementById('mediaFileName');
+            const downloadLink = document.getElementById('mediaDownloadLink');
+            const prevButton = document.getElementById('prevMedia');
+            const nextButton = document.getElementById('nextButton');
+            
+            container.innerHTML = '';
+
+            if (currentMediaList.length === 0) return;
+
+            const media = currentMediaList[currentMediaIndex];
+            const url = media.url;
+            const lowerUrl = url.toLowerCase();
+            
+            fileNameDisplay.textContent = `${media.name} (${currentMediaIndex + 1} de ${currentMediaList.length})`;
+            downloadLink.href = url;
+
+            let contentElement = null;
+
+            // Determinar el tipo de contenido basado en la URL para previsualización
+            if (lowerUrl.includes('youtube.com') || lowerUrl.includes('youtu.be')) {
+                 const videoId = url.includes('v=') ? url.split('v=')[1].split('&')[0] : url.split('/').pop();
+                 contentElement = document.createElement('iframe');
+                 contentElement.src = `https://www.youtube.com/embed/${videoId}`;
+                 contentElement.allow = "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture";
+                 contentElement.allowFullscreen = true;
+            } else if (lowerUrl.match(/\.(mp4|webm|ogg)$/i)) {
+                contentElement = document.createElement('video');
+                contentElement.src = url;
+                contentElement.controls = true;
+            } else if (lowerUrl.match(/\.(jpe?g|png|gif|webp)$/i)) {
+                contentElement = document.createElement('img');
+                contentElement.src = url;
+                contentElement.alt = media.name;
+            } else {
+                container.innerHTML = `<p class="text-xl text-gray-700">Enlace Externo. Descargue o visualice en otra pestaña.</p>`;
+            }
+            
+            if (contentElement) {
+                contentElement.style.width = '100%';
+                contentElement.style.height = '100%';
+                contentElement.style.border = 'none';
+                container.appendChild(contentElement);
+            }
+
+
+            if (currentMediaList.length > 1) {
+                prevButton.classList.remove('hidden');
+                nextButton.classList.remove('hidden');
+            } else {
+                prevButton.classList.add('hidden');
+                nextButton.classList.add('hidden');
+            }
+        }
+        // --- Fin Funcionalidad de Visor de Medios ---
+
+        // --- Manejo de Enlaces de Archivos (NUEVA LÓGICA) ---
+        window.openAddLinkModal = function(itemId) {
+            document.getElementById('link_itemId').value = itemId;
+            document.getElementById('link_name').value = '';
+            document.getElementById('link_url').value = '';
+            openModal('addLinkModal');
+        }
+        
+        window.addMediaUrl = function(event) {
+            event.preventDefault();
+            const itemId = parseInt(document.getElementById('link_itemId').value);
+            const name = document.getElementById('link_name').value.trim();
+            const url = document.getElementById('link_url').value.trim();
+
+            if (!name || !url) return;
+            
+            if (!localStatuses[itemId]) {
+                 localStatuses[itemId] = { status: 'pendiente', approvalDate: '', postText: '', mediaUrls: '', pautaStatus: 'pendiente', mediaFiles: [] };
+            }
+            
+            // Inicializar el array si es la primera vez
+            if (!Array.isArray(localStatuses[itemId].mediaFiles)) {
+                localStatuses[itemId].mediaFiles = [];
+            }
+
+            localStatuses[itemId].mediaFiles.push({ name, url });
+
+            // Actualización local
+            localStorage.setItem(LOCAL_STATUS_KEY, JSON.stringify(localStatuses));
+            
+            // Actualización Firestore (persistencia compartida)
+            updateStatusInFirestore(itemId, localStatuses[itemId]);
+            
+            closeModal('addLinkModal');
+            renderCalendar(getFinalContentData()); 
+        }
+
+        window.deleteMediaUrl = function(itemId, index) {
+            if (!confirm("¿Está seguro de que desea eliminar este enlace?")) return;
+            
+            if (localStatuses[itemId] && Array.isArray(localStatuses[itemId].mediaFiles)) {
+                localStatuses[itemId].mediaFiles.splice(index, 1);
+
+                // Actualización local
+                localStorage.setItem(LOCAL_STATUS_KEY, JSON.stringify(localStatuses));
+                
+                // Actualización Firestore (persistencia compartida)
+                updateStatusInFirestore(itemId, localStatuses[itemId]);
+                
+                renderCalendar(getFinalContentData()); 
+            }
+        }
+
+        // ---------------------------------------------
+
+
+        // --- Lógica de Renderizado Principal ---
+        function renderCalendar(contentData) {
+            const sequentialGrid = document.getElementById('sequential-grid');
+            sequentialGrid.innerHTML = ''; 
+            const searchTerm = document.getElementById('searchInput') ? document.getElementById('searchInput').value.toLowerCase() : '';
+
+            contentData.forEach((item) => {
+                const itemId = item.id; 
+                
+                // --- Merge de Estados (Firestore) ---
+                const mergedStatus = { ...localStatuses[itemId] };
+                const status = mergedStatus.status || 'pendiente';
+                const pautaStatus = mergedStatus.pautaStatus || 'pendiente'; 
+                const currentApprovalDate = mergedStatus.approvalDate || item.approvalDate; 
+                const currentPostText = mergedStatus.postText || '';
+                const currentMediaFiles = mergedStatus.mediaFiles || []; // NUEVO: array de {name, url}
+                
+                // Filtro de búsqueda
+                const itemText = (item.producto + ' ' + item.tema + ' ' + item.linea + ' ' + itemId).toLowerCase();
+                if (searchTerm && !itemText.includes(searchTerm)) {
+                    return; 
+                }
+                
+                // --- Datos restantes ---
+                const commentsCount = (allComments[itemId] && JSON.parse(allComments[itemId].commentsJson || '[]').length) || 0; 
+                let cssClass = item.linea;
+
+                const itemDiv = document.createElement('div');
+                itemDiv.className = `content-item p-4 rounded-lg shadow-md h-full flex flex-col justify-between ${cssClass} bg-${status}`;
+                
+                const statusBadge = document.createElement('span');
+                statusBadge.className = `status-badge status-${status}`;
+                statusBadge.textContent = status;
+
+                let pautaBadgeHtml = '';
+                if (pautaStatus !== 'pendiente') {
+                    pautaBadgeHtml = `<span class="pauta-badge pauta-${pautaStatus}">${pautaStatus.toUpperCase().replace('-', ' ')}</span>`;
+                }
+
+                // --- BOTONES DE APROBACIÓN MOVIDOS A LA PARTE SUPERIOR ---
+                const statusControlsTop = `
+                    <div class="flex space-x-2 mt-0 mb-4 pt-0 border-b pb-3 border-gray-300">
+                        <button onclick="updateStatus(${itemId}, 'aprobado')" class="flex-1 bg-green-600 text-white text-xs font-semibold py-1 px-2 rounded hover:bg-green-700 transition duration-150">
+                            APROBADO
+                        </button>
+                        <button onclick="updateStatus(${itemId}, 'desaprobado')" class="flex-1 bg-red-600 text-white text-xs font-semibold py-1 px-2 rounded hover:bg-red-700 transition duration-150">
+                            DESAPROBADO
+                        </button>
+                    </div>
+                `;
+                // -----------------------------------------------------------
+
+                // --- ARCHIVOS MULTIMEDIA VISUALIZADOS ---
+                const fileNamesForDisplay = currentMediaFiles.map((f, index) => 
+                    `<div class="link-item text-xs">
+                        <span class="truncate pr-2"><a href="${f.url}" target="_blank" class="text-blue-500 hover:text-blue-700 underline">${f.name}</a></span>
+                        <button onclick="deleteMediaUrl(${itemId}, ${index})" class="text-red-500 hover:text-red-700 text-xs font-bold ml-2">x</button>
+                    </div>`
+                ).join('');
+
+                let thumbnailHtml = `<div class="media-thumbnail"><span class="media-placeholder">No hay media.</span></div>`;
+                if (currentMediaFiles.length > 0) {
+                    const firstFile = currentMediaFiles[0];
+                    const url = firstFile.url.toLowerCase();
+                    
+                    let mediaIndicator = 'LINK';
+                    if (url.match(/\.(jpe?g|png|gif|webp)$/i)) {
+                        thumbnailHtml = `<div class="media-thumbnail"><img src="${firstFile.url}" alt="Miniatura" onerror="this.onerror=null;this.src='https://placehold.co/100x100/aaaaaa/ffffff?text=IMG';" /></div>`;
+                        mediaIndicator = 'IMAGEN';
+                    } else if (url.match(/\.(mp4|webm|ogg)$/i) || url.includes('youtube.com') || url.includes('youtu.be')) {
+                        thumbnailHtml = `<div class="media-thumbnail"><span class="text-white bg-black bg-opacity-50 px-2 py-1 rounded">VIDEO/YOUTUBE</span></div>`;
+                        mediaIndicator = 'VIDEO';
+                    } else {
+                        thumbnailHtml = `<div class="media-thumbnail"><span class="media-placeholder font-bold">DOC/PDF (${currentMediaFiles.length})</span></div>`;
+                        mediaIndicator = 'DOC';
+                    }
+                }
+                
+                const fileListHtml = currentMediaFiles.length > 0 ? 
+                    `<div class="mt-2 p-2 rounded file-list-box border border-gray-300">
+                        <label class="font-bold text-xs block mb-1">Enlaces Cargados (${currentMediaFiles.length}):</label>
+                        <div class="max-h-16 overflow-y-auto">
+                            ${fileNamesForDisplay}
+                        </div>
+                    </div>` : 
+                    ``;
+                // ----------------------------------------
+
+
+                const dateFields = `
+                    <div class="mt-2 p-2 border-t border-gray-300">
+                        <div class="text-xs font-semibold text-gray-800 mb-2">
+                            <span class="block text-sm font-extrabold text-gray-900 uppercase">Publicación: <span class="font-semibold">${item.dia}, ${item.fecha}</span></span>
+                            <label for="apprDate-${itemId}" class="block mt-1 text-xs">Fecha Aprobación:</label>
+                        </div>
+                        <input type="date" id="apprDate-${itemId}" 
+                               value="${currentApprovalDate}" 
+                               onchange="updateApprovalDate(${itemId}, this.value)"
+                               class="w-full text-sm p-1 border rounded focus:ring-blue-500 focus:border-blue-500" />
+                    </div>
+                `;
+
+                const copyTextArea = `
+                    <div class="mt-3">
+                        <label for="postText-${itemId}" class="block text-xs font-semibold text-gray-800 mb-1">Texto de Publicación (Copy):</label>
+                        <textarea id="postText-${itemId}" 
+                                  oninput="updatePostText(${itemId}, this.value)"
+                                  rows="3" 
+                                  class="w-full text-xs p-2 border rounded resize-none focus:ring-blue-500 focus:border-blue-500"
+                                  placeholder="Escribe aquí el texto que acompañará la imagen/video.">${currentPostText}</textarea>
+                    </div>
+                `;
+
+                const mediaUploadArea = `
+                    <div class="mt-3">
+                        <label class="block text-xs font-semibold text-gray-800 mb-1">Gestión de Medios (Links Públicos):</label>
+                        <div class="flex space-x-2">
+                            <!-- Botón para AÑADIR ENLACE -->
+                            <button onclick="openAddLinkModal(${itemId})" class="bg-blue-500 text-white text-xs font-semibold py-1.5 px-3 rounded hover:bg-blue-600 transition duration-150 flex-1 text-center">
+                                + AÑADIR ENLACE
+                            </button>
+                            
+                            <!-- Botón de VISOR -->
+                            <button onclick="openMediaViewer(${itemId})" class="bg-gray-700 text-white text-xs font-semibold py-1.5 px-3 rounded hover:bg-gray-800 transition duration-150 flex-1 ${currentMediaFiles.length === 0 ? 'opacity-50 cursor-not-allowed' : ''}" ${currentMediaFiles.length === 0 ? 'disabled' : ''}>
+                                VISOR (${currentMediaFiles.length})
+                            </button>
+                        </div>
+                    </div>
+                `;
+
+                // --- CONTROLES DE PAUTA (se mantienen abajo) ---
+                const pautaControls = `
+                    <div class="mt-4 border-t pt-3">
+                        <label class="block text-xs font-semibold text-gray-800 mb-2">Estrategia de Pauta:</label>
+                        <div class="flex space-x-2">
+                            <button id="pautar-${itemId}" 
+                                onclick="updatePautaStatus(${itemId}, 'pautar')" 
+                                class="pauta-btn flex-1 bg-violet-600 text-white text-xs ${pautaStatus === 'no-pautar' ? 'opacity-50' : ''}" 
+                                ${pautaStatus === 'no-pautar' ? 'disabled' : ''}>
+                                PAUTAR
+                            </button>
+                            <button id="no-pautar-${itemId}" 
+                                onclick="updatePautaStatus(${itemId}, 'no-pautar')" 
+                                class="pauta-btn flex-1 bg-rose-600 text-white text-xs ${pautaStatus === 'pautar' ? 'opacity-50' : ''}"
+                                ${pautaStatus === 'pautar' ? 'disabled' : ''}>
+                                NO PAUTAR
+                            </button>
+                        </div>
+                    </div>
+                `;
+                // ----------------------------------
+                
+                // --- BOTÓN DE COMENTARIOS ---
+                 const commentsButton = `
+                    <button onclick="openCommentsModal(${itemId})" class="edit-btn mt-3 w-full text-xs py-1.5 bg-indigo-500 hover:bg-indigo-600">
+                        COMENTARIOS (${commentsCount})
+                    </button>
+                `;
+                // ---------------------------
+
+                // Botón de edición del contenido estático (Producto/Tema/Línea)
+                const editButton = `
+                    <button onclick="openPinModal(${itemId})" class="edit-btn mt-3 w-full text-xs py-1.5">
+                        EDITAR CONTENIDO BASE
+                    </button>
+                `;
+
+                const statusControlsBottom = `
+                    <div class="flex space-x-2 mt-4 hidden"></div> 
+                `;
+
+                itemDiv.innerHTML = `
+                    <div class="flex-grow">
+                        ${statusControlsTop} <!-- MOVIDO ARRIBA -->
+                        
+                        <div class="date-cell text-xs font-semibold text-gray-700">${item.dia}, ${item.fecha} (#${itemId})</div>
+                        <strong class="text-base font-bold text-gray-900 mt-1">${item.producto} ${statusBadge.outerHTML}</strong>
+                        <p class="text-sm mt-2 text-gray-700">${item.tema}</p>
+
+                        ${thumbnailHtml} <!-- MINIATURA -->
+                        ${fileListHtml} <!-- LISTA DE NOMBRES DE ARCHIVOS/LINKS -->
+                    </div>
+                    ${copyTextArea}
+                    ${mediaUploadArea}
+                    ${dateFields}
+                    ${pautaControls} 
+                    ${commentsButton}
+                    ${editButton}
+                    ${statusControlsBottom} <!-- Se oculta el control que estaba abajo -->
+                `;
+                
+                // Si es feriado, adaptamos el contenido y el color de la celda
+                if (item.linea === 'feriado') {
+                    itemDiv.querySelector('.date-cell').classList.remove('text-gray-700');
+                    itemDiv.querySelector('strong').classList.remove('text-gray-900');
+                    itemDiv.querySelector('p').classList.remove('text-gray-700');
+                    
+                    // Ocultamos todos los controles de gestión para feriados
+                    itemDiv.querySelector('.flex.space-x-2.mt-0').style.display = 'none'; // Status Controls Top
+                    
+                    // Seleccionar y ocultar los elementos de gestión con cuidado
+                    const elementsToHide = [
+                        itemDiv.querySelector('.media-thumbnail'), 
+                        itemDiv.querySelector('.file-list-box'), 
+                        itemDiv.querySelector('textarea'), 
+                        itemDiv.querySelector('label[for^="postText"]'),
+                        itemDiv.querySelector('div[class^="mt-3"]'), // Media Upload Area
+                        itemDiv.querySelector('div[class^="mt-2"]'), // dateFields
+                        itemDiv.querySelector('div[class^="mt-4"]'), // Pauta Controls
+                        itemDiv.querySelector('button[onclick^="openCommentsModal"]'),
+                        itemDiv.querySelector('button[onclick^="openPinModal"]')
+                    ];
+
+                    elementsToHide.forEach(el => {
+                        if (el) el.style.display = 'none';
+                    });
+                    
+                    statusBadge.style.display = 'none'; 
+                } else {
+                    // El badge de pauta sigue siendo estático
+                    if (pautaBadgeHtml) {
+                         itemDiv.querySelector('strong').innerHTML += pautaBadgeHtml; 
+                    }
+                }
+
+                sequentialGrid.appendChild(itemDiv);
+            });
+            document.getElementById('loadingMessage').classList.add('hidden');
+        }
+
+        // --- Funciones de Persistencia ---
+
+        window.updateStatus = function(id, status) {
+            if (!localStatuses[id]) {
+                localStatuses[id] = { status: 'pendiente', approvalDate: '', postText: '', mediaFiles: [], pautaStatus: 'pendiente' };
+            }
+
+            if (localStatuses[id].status === status) {
+                 localStatuses[id].status = 'pendiente';
+            } else {
+                 localStatuses[id].status = status;
+            }
+            
+            // Actualización Firestore
+            updateStatusInFirestore(id, localStatuses[id]);
+        }
+        
+        window.updatePautaStatus = function(id, status) {
+            if (!localStatuses[id]) {
+                localStatuses[id] = { status: 'pendiente', approvalDate: '', postText: '', mediaFiles: [], pautaStatus: 'pendiente' };
+            }
+
+            if (localStatuses[id].pautaStatus === status) {
+                 localStatuses[id].pautaStatus = 'pendiente';
+            } else {
+                 localStatuses[id].pautaStatus = status;
+            }
+            
+            // Actualización Firestore
+            updateStatusInFirestore(id, localStatuses[id]);
+        }
+
+        window.updateApprovalDate = function(id, dateString) {
+            if (!localStatuses[id]) {
+                localStatuses[id] = { status: 'pendiente', approvalDate: '', postText: '', mediaFiles: [], pautaStatus: 'pendiente' };
+            }
+            localStatuses[id].approvalDate = dateString;
+            
+            // Actualización Firestore
+            updateStatusInFirestore(id, localStatuses[id]);
+        }
+
+        window.updatePostText = function(id, text) {
+            if (!localStatuses[id]) {
+                localStatuses[id] = { status: 'pendiente', approvalDate: '', postText: '', mediaFiles: [], pautaStatus: 'pendiente' };
+            }
+            localStatuses[id].postText = text;
+            
+            // Actualización Firestore (para compartir el copy)
+            updateStatusInFirestore(id, localStatuses[id]);
+        }
+        
+        // ** FUNCIÓN CLAVE: Manejo de Carga de Archivos (Ahora solo de enlaces) **
+        window.handleFileUpload = function(itemId, files) {
+            // NOTA: Esta función queda DEPRECADA. La carga se hace por enlace,
+            // pero mantenemos la firma para evitar errores de referencia en el HTML.
+            alert("La carga directa de archivos ha sido reemplazada por la función '+ AÑADIR ENLACE'. Por favor, use ese botón para pegar la URL de su archivo de Google Drive.");
+        }
+        // ---------------------------------------------
+
+        // --- Lógica de Filtrado de Búsqueda ---
+        window.filterContent = function() {
+            renderCalendar(getFinalContentData()); // Llama a renderCalendar para aplicar el filtro
+        }
+
+        // Iniciar la aplicación cargando los datos
+        initializeFirebase();
+    </script>
+</body>
+</html>
